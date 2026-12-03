@@ -39,7 +39,7 @@ func (f *fakeDocker) do(_ context.Context, _ []byte, args ...string) (Out, error
 	}
 	has := func(w string) bool { return slices.Contains(args, w) }
 	switch {
-	case has("cat"):
+	case has("cat"), has("head"):
 		return Out{Stdout: f.files[args[len(args)-1]]}, nil
 	case has("klist"):
 		return Out{Stdout: []byte("Ticket cache\n\tcifs/smbhost.interop.test@X\n\tEtype (skey, tkt): aes256, aes256\n")}, nil
