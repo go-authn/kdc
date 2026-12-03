@@ -77,9 +77,6 @@ type ccReader struct {
 func (r *ccReader) fail() { r.err = errCCacheShape }
 
 func (r *ccReader) skip(n int) {
-	if r.err != nil {
-		return
-	}
 	if n < 0 || n > len(r.b)-r.p {
 		r.fail()
 		return
@@ -124,10 +121,7 @@ func (r *ccReader) i32() int32 {
 // count reads a 32-bit count of entries that each take at least perEntry
 // bytes, and refuses one the remaining bytes cannot hold.
 func (r *ccReader) count(perEntry int) int {
-	n := r.i32()
-	if r.err != nil {
-		return 0
-	}
+	n := r.i32() // 0 once r.err is set, which the checks below accept
 	if n < 0 || int64(n)*int64(perEntry) > int64(len(r.b)-r.p) {
 		r.fail()
 		return 0
@@ -137,11 +131,7 @@ func (r *ccReader) count(perEntry int) int {
 
 // data reads a 32-bit length and skips that many bytes.
 func (r *ccReader) data() {
-	n := r.i32()
-	if r.err != nil {
-		return
-	}
-	r.skip(int(n))
+	r.skip(int(r.i32())) // i32 is 0 once r.err is set
 }
 
 func (r *ccReader) principal(version byte) {

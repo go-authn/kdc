@@ -53,6 +53,21 @@ func TestTicketTypesRefusesACountTheBytesCannotHold(t *testing.T) {
 	}
 }
 
+// A cache the walk accepts but gokrb5 refuses (a header field whose tag is the
+// one for the time offset, with a length other than 8) is reported as gokrb5's
+// refusal, not as "no service ticket".
+func TestTicketTypesReportsTheDecoderRefusal(t *testing.T) {
+	cc := []byte{5, 4, 0, 8, 0, 1, 0, 4, 0, 0, 0, 0}
+	cc = append(cc, make([]byte, 12)...) // default principal
+	if err := checkCCache(cc); err != nil {
+		t.Fatalf("the walk refused it: %v", err)
+	}
+	_, _, err := TicketTypes(cc, keytab.New(), "cifs/"+Host)
+	if err == nil || !strings.Contains(err.Error(), "Invalid credential cache header") {
+		t.Errorf("error %v, want the decoder's header refusal", err)
+	}
+}
+
 // ccBuilder writes a credential cache field by field, big-endian (versions 3
 // and 4), so a test can break exactly one length or count.
 type ccBuilder struct{ b []byte }
@@ -129,6 +144,10 @@ func TestCheckCCacheByField(t *testing.T) {
 		{"address count past the bytes", bombCCache(1<<20, 0), false},
 		{"address count with no bytes after it", func() []byte { b := bombCCache(2, 0); return b }(), false},
 		{"negative address count", bombCCache(1<<31, 0), false},
+		// With the tail of a finished credential after the count, only the count
+		// check itself can refuse these: nothing else runs out of bytes.
+		{"negative address count, complete tail", append(bombCCache(1<<31, 0), make([]byte, 12)...), false},
+		{"address count past the bytes, complete tail", append(bombCCache(1<<20, 0), make([]byte, 12)...), false},
 		{"authorization count past the bytes", bombCCache(0, 1<<20), false},
 		{"ticket longer than the bytes", func() []byte {
 			b := goodCCache(4, 0, 0, 0)
