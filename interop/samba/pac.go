@@ -81,6 +81,12 @@ func TicketTypes(ccache []byte, kt *keytab.Keytab, service string) (adTypes []st
 			adTypes, pac, err = nil, false, fmt.Errorf("ccache: decoder panicked: %v", r)
 		}
 	}()
+	// A count in the file that the bytes cannot hold is refused before gokrb5
+	// allocates from it (see checkCCache): that one is an out-of-memory, which
+	// no recover catches.
+	if err = checkCCache(ccache); err != nil {
+		return nil, false, fmt.Errorf("ccache: %w", err)
+	}
 	var cc credentials.CCache
 	if err = cc.Unmarshal(ccache); err != nil {
 		return nil, false, fmt.Errorf("ccache: %w", err)

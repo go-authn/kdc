@@ -95,7 +95,7 @@ func damageTicket(t *testing.T, cc []byte) []byte {
 
 func TestTicketTypesEmptyInputIsARefusalNotAPanic(t *testing.T) {
 	_, _, err := TicketTypes(nil, keytab.New(), "cifs/"+Host)
-	if err == nil || !strings.Contains(err.Error(), "ccache: decoder panicked") {
+	if err == nil || !strings.Contains(err.Error(), "ccache: "+errCCacheShape.Error()) {
 		t.Fatalf("error %v", err)
 	}
 }
