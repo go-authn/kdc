@@ -5,6 +5,10 @@ import (
 	"errors"
 )
 
+// maxCCache bounds a credential cache: a real one holds a few tickets (a few
+// KiB), so a megabyte is generous and keeps the walk and gokrb5 cheap.
+const maxCCache = 1 << 20
+
 // errCCacheShape is what checkCCache returns for a credential cache whose
 // lengths or counts do not fit the bytes that hold them.
 var errCCacheShape = errors.New("credential cache lengths do not fit its bytes")
@@ -19,6 +23,9 @@ var errCCacheShape = errors.New("credential cache lengths do not fit its bytes")
 // FuzzTicketTypes in the nightly: the fuzz worker died while minimizing).
 // Nothing here allocates from a length before it is compared with len(b).
 func checkCCache(b []byte) error {
+	if len(b) > maxCCache {
+		return errCCacheShape
+	}
 	r := ccReader{b: b}
 	if r.u8() != 5 {
 		return errCCacheShape

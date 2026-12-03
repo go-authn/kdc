@@ -5,6 +5,7 @@ package samba
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -206,10 +207,13 @@ func (s Samba) Run(ctx context.Context, e Env, kdcName, kdcVersion string, rx Re
 	if o, err := v.Run(ctx, nil, "klist", "-e"); err == nil {
 		r.TicketEnc = lastCifsEnc(o.String())
 	}
-	cc, err := v.ReadFile(ctx, "/tmp/krb5cc_interop")
+	// Read one byte more than the cap, so checkCCache refuses an oversized cache
+	// instead of the harness buffering a guest file of any size.
+	occ, err := v.Must(ctx, nil, "head", "-c", strconv.Itoa(maxCCache+1), "/tmp/krb5cc_interop")
 	if err != nil {
 		return fail(err)
 	}
+	cc := occ.Stdout
 	r.Ccache, r.Keytab = cc, e.Keytab
 	var kt keytab.Keytab
 	if err := kt.Unmarshal(e.Keytab); err != nil {

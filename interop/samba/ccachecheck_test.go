@@ -4,6 +4,7 @@ package samba
 
 import (
 	"encoding/binary"
+	"errors"
 	"strings"
 	"testing"
 
@@ -41,12 +42,11 @@ func TestTicketTypesRefusesACountTheBytesCannotHold(t *testing.T) {
 		"authorization data":             bombCCache(0, 0x7fffffff),
 		"a few more than the bytes hold": bombCCache(1000, 0),
 	} {
-		var allocs float64
 		_, _, err := TicketTypes(cc, keytab.New(), "cifs/"+Host)
-		if err == nil || !strings.Contains(err.Error(), "ccache:") {
-			t.Errorf("%s: error %v, want a ccache refusal", name, err)
+		if !errors.Is(err, errCCacheShape) {
+			t.Errorf("%s: error %v, want the walk's refusal", name, err)
 		}
-		allocs = testing.AllocsPerRun(5, func() { _, _, _ = TicketTypes(cc, keytab.New(), "cifs/"+Host) })
+		allocs := testing.AllocsPerRun(5, func() { _, _, _ = TicketTypes(cc, keytab.New(), "cifs/"+Host) })
 		if allocs > 50 {
 			t.Errorf("%s: %v allocations for a refusal", name, allocs)
 		}
@@ -144,10 +144,11 @@ func TestCheckCCacheByField(t *testing.T) {
 		{"address count past the bytes", bombCCache(1<<20, 0), false},
 		{"address count with no bytes after it", func() []byte { b := bombCCache(2, 0); return b }(), false},
 		{"negative address count", bombCCache(1<<31, 0), false},
-		// With the tail of a finished credential after the count, only the count
-		// check itself can refuse these: nothing else runs out of bytes.
+		// With the tail of a finished credential after a negative count, only the
+		// count check refuses it: the loop would not run at all. (For a positive
+		// count the cap is a fast path: the loop runs out of bytes to the same
+		// refusal, so no test can tell them apart.)
 		{"negative address count, complete tail", append(bombCCache(1<<31, 0), make([]byte, 12)...), false},
-		{"address count past the bytes, complete tail", append(bombCCache(1<<20, 0), make([]byte, 12)...), false},
 		{"authorization count past the bytes", bombCCache(0, 1<<20), false},
 		{"ticket longer than the bytes", func() []byte {
 			b := goodCCache(4, 0, 0, 0)
